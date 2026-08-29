@@ -37,11 +37,11 @@ jobs:
           hugo-version: '0.110.0'
 
     - name: Build Site
-      run: hugo --config=".config.toml" -b "https://products.documentprocessing.com/" --minify --cleanDestinationDir 
+      run: hugo --config="config.toml" -b "https://products.documentprocessing.com/" --minify --cleanDestinationDir 
 
     - name: Deploy to Ceph Production
       run: |
-        hugo --config=".config.toml" deploy --target production-ceph --maxDeletes -1 --verbose
+        hugo --config="config.toml" deploy --target production-ceph --maxDeletes -1 --verbose
       env:
         AWS_ACCESS_KEY_ID: ${{ secrets.CEPH_ACCESS_KEY }}
         AWS_SECRET_ACCESS_KEY: ${{ secrets.CEPH_SECRET_KEY }}
