@@ -1,0 +1,56 @@
+name: PushToCephProduction
+
+# Controls when the action will run.
+on:
+  # Triggers the workflow on push events to main branch
+  push:
+    branches: [ main ]
+    paths:
+      - 'content/**'
+      - 'config/**'
+      - 'layouts/**'
+      - 'assets/**'
+      - '.github/workflows/deploy-ceph-prod.yml'
+  
+  # Allows you to run this workflow manually from the Actions tab
+  workflow_dispatch:
+
+# A workflow run is made up of one or more jobs that can run sequentially or in parallel
+jobs:
+  # Build job - Builds the Hugo site and uploads artifacts
+  build:
+    runs-on: ubuntu-latest
+    
+    steps:
+
+    - name: Checkout
+      uses: actions/checkout@v2
+      with:
+          repository: OpenizePtyLtd/products.documentprocessing.com
+          token: ${{ secrets.REPO_TOKEN }}
+          submodules: true  # Fetch Hugo themes
+          fetch-depth: 0    # Fetch all history for .GitInfo and .Lastmod
+
+    - name: Setup Hugo
+      uses: peaceiris/actions-hugo@v2
+      with:
+          hugo-version: '0.110.0'
+
+    - name: Build Site
+      run: hugo --config=".config.toml" -b "https://products.documentprocessing.com/" --minify --cleanDestinationDir 
+
+    - name: Deploy to Ceph Production
+      run: |
+        hugo --config=".config.toml" deploy --target production-ceph --maxDeletes -1 --verbose
+      env:
+        AWS_ACCESS_KEY_ID: ${{ secrets.CEPH_ACCESS_KEY }}
+        AWS_SECRET_ACCESS_KEY: ${{ secrets.CEPH_SECRET_KEY }}
+
+    - name: Purge Bunny CDN cache
+      if: github.event_name != 'pull_request'
+      env:
+        BUNNYNET_ACCESSKEY: ${{ secrets.BUNNYNET_ACCESSKEY }}
+      run: |
+        curl --version
+        echo Purging https://products.documentprocessing.com
+        curl -siG -H "X-Api-Key: $BUNNYNET_ACCESSKEY" --data-urlencode "url=https://products.documentprocessing.com/*" "https://api.dynabic.com/bn/purge?async=true"
